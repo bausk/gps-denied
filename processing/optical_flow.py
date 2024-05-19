@@ -7,8 +7,19 @@
 # http://www.yuml.me/diagram/scruffy/class/draw
 # [IOpticalFlow]^[DenseOpticalFlow],[IOpticalFlow]^[LucasKanadeOpticalFlow], [DenseOpticalFlow]^[DenseOpticalFlowByHSV],[DenseOpticalFlow]^[DenseOpticalFlowByLines],[DenseOpticalFlow]^[DenseOpticalFlowByWarp]
 
+from dataclasses import dataclass
+from hmac import new
 import numpy as np
 import cv2
+
+
+@dataclass
+class SparseResult:
+    old_pixels: np.ndarray
+    new_pixels: np.ndarray
+    old_points: np.ndarray
+    new_points: np.ndarray
+
 
 class IOpticalFlow:
     '''Interface of OpticalFlow classes'''
@@ -24,12 +35,19 @@ class IOpticalFlow:
 
 class DenseOpticalFlow(IOpticalFlow):
     '''Abstract class for DenseOpticalFlow expressions'''
+    def __init__(self):
+        self.prev = None
+        return super().__init__()
+
     def set1stFrame(self, frame):
         self.prev = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         self.hsv = np.zeros_like(frame)
         self.hsv[..., 1] = 255
 
     def apply(self, frame):
+        if self.prev is None:
+            self.set1stFrame(frame)
+
         next = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
         flow = cv2.calcOpticalFlowFarneback(self.prev, next, None,
@@ -41,7 +59,7 @@ class DenseOpticalFlow(IOpticalFlow):
 
     def makeResult(self, grayFrame, flow):
         '''Replace this for each expression'''
-        return frame.copy()
+        return grayFrame.copy()
 
 class DenseOpticalFlowByHSV(DenseOpticalFlow):
     def makeResult(self, grayFrame, flow):
@@ -53,6 +71,7 @@ class DenseOpticalFlowByHSV(DenseOpticalFlow):
 class DenseOpticalFlowByLines(DenseOpticalFlow):
     def __init__(self):
         self.step = 64 # configure this if you need other steps...
+        return super().__init__()
 
     def makeResult(self, grayFrame, flow):
         h, w = grayFrame.shape[:2]
@@ -86,17 +105,17 @@ class LucasKanadeOpticalFlow(IOpticalFlow):
         self.lk_params = dict( winSize  = (15,15),
                                maxLevel = 2,
                                criteria = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 10, 0.03))
-
-        # Create some random colors
-        self.color = np.random.randint(0,255,(100,3))
+        self.p0 = None
+        return super().__init__()
 
     def set1stFrame(self, frame):
         self.old_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         self.p0 = cv2.goodFeaturesToTrack(self.old_gray, mask = None, **self.feature_params)
-        # Create a mask image for drawing purposes
-        self.mask = np.zeros_like(frame)
 
     def apply(self, frame):
+        if self.p0 is None:
+            self.set1stFrame(frame)
+
         frame_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
         # calculate optical flow
@@ -107,19 +126,23 @@ class LucasKanadeOpticalFlow(IOpticalFlow):
         good_new = p1[st==1]
         good_old = self.p0[st==1]
 
-        # draw the tracks
-        for i, (new, old) in enumerate(zip(good_new, good_old)):
-            a, b = new.ravel()
-            c, d = old.ravel()
-            self.mask = cv2.line(self.mask, (int(a), int(b)), (int(c), int(d)), self.color[i].tolist(), 2)
-            frame = cv2.circle(frame, (int(a), int(b)), 5, self.color[i].tolist(), -1)
-        img = cv2.add(frame, self.mask)
+        centerpoint = np.array([frame_gray.shape[1] // 2, frame_gray.shape[0] // 2])
+        old_points = good_old - centerpoint
+        new_points = good_new - centerpoint
 
-        # Now update the previous frame and previous points
+        # Update the previous frame and previous points
         self.old_gray = frame_gray.copy()
         self.p0 = good_new.reshape(-1,1,2)
 
-        return img, p1
+        # Pixels are calculated from top left corner of the image,
+        # points are calculated from the center of the image.
+        sparse_result = SparseResult(
+            old_pixels = good_old,
+            new_pixels = good_new,
+            old_points = old_points,
+            new_points = new_points
+        )
+        return frame, sparse_result
 
 
 def CreateOpticalFlow(type):

@@ -8,8 +8,10 @@ from preprocessing.image_operations import crop_cv_image_centered, resize_cv_ima
 
 
 class MP4VideoSlicer:
-    def __init__(self, video_path, autoincrement=True, increment=None, crop_factor=1.0, resize_maxwidth=None) -> None:
+    def __init__(self, video_path, autoincrement=True, increment=None, crop_factor=None, resize_maxwidth=None) -> None:
         capture_source = cv2.VideoCapture(video_path)
+        if crop_factor is None:
+            crop_factor = 1.0
         self.crop_factor = crop_factor
         self.resize_maxwidth = resize_maxwidth
         self.video_fps: float = capture_source.get(cv2.CAP_PROP_FPS)

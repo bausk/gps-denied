@@ -12,7 +12,7 @@
             "name": "Python Debugger: output.mp4",
             "type": "debugpy",
             "request": "launch",
-            "program": "${file}",
+            "program": "calculate.py",
             "console": "integratedTerminal",
             "args": ["--image_path", "output.mp4"]
         }

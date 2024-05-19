@@ -73,6 +73,9 @@ class RecordedVideoInput(BaseVideoInput):
             self.videoslicer.next_step_seconds = difference_seconds
         try:
             rval, frame = next(self.videoslicer)
+            if not rval:
+                self.destroy()
+                return False
             image = self.preprocess_frame(frame)
             timestamp_after_extraction = time.time()
             algo_difference_seconds = difference_seconds - (timestamp_after_extraction - new_timestamp)
@@ -80,8 +83,8 @@ class RecordedVideoInput(BaseVideoInput):
             print(message, end='\r')
             return image
         except Exception as e:
-            self.videoslicer.cleanup()
-            raise e
+            self.destroy()
+            return False
 
     def destroy(self):
         self.videoslicer.cleanup()

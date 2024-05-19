@@ -6,18 +6,22 @@
 # - http://stackoverflow.com/questions/2601194/displaying-a-webcam-feed-using-opencv-and-python
 # - http://opencv-python-tutroals.readthedocs.io/en/latest/py_tutorials/py_gui/py_video_display/py_video_display.html
 
-from ast import Compare
+import os
 from typing import Optional
 import click
 import cv2
 
 from acquisition.video import get_camera
+from postprocessing.dense_lines_hud import DenseLinesHUD
+from postprocessing.sparse_hud import SparseLinesHUD
+from postprocessing.videofile_write import MP4VideoWriter
+from postprocessing.image_hud import ImageHUD
 from processing import optical_flow
-from processing.infer import CompoundVectorInference
-from processing.visualize import visualize_motion
+from processing.motion_tracking import CompoundVectorInferenceDense, CompoundVectorInferenceSparse, StaticVectorInferenceSparse
+
 
 usage_text = '''
-Hit followings to switch to:
+Hit following to switch to:
 1 - Dense optical flow by HSV color image (default);
 2 - Dense optical flow by lines;
 3 - Dense optical flow by warped image;
@@ -48,31 +52,74 @@ def reset_processor(key, previous_frame):
 @click.option('--crop', required=False, type=float, help='Percent of HFOV to retain, 100 percent by default')
 @click.option('--maxwidth', required=False, type=int, help='Downsample to maximum width in pixels, no resize by default')
 def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[int], step: Optional[float]):
+
+    base_name = os.path.basename(image_path)
+    file_name_without_extension = os.path.splitext(base_name)[0]
     flipImage = False
     camera = get_camera(image_path, crop=crop, maxwidth=maxwidth)
-    cv2.namedWindow('preview')
-    processor = None
 
-    vector_inference = CompoundVectorInference()
+    visuzalizer = ImageHUD()
+    video_writer = MP4VideoWriter(file_name_without_extension)
 
-    while True:  # Adjust the range according to your needs
-        # capture frame
+    inference_pipelines = [
+        # [
+        #     optical_flow.DenseOpticalFlowByLines(),
+        #     [
+        #         CompoundVectorInferenceDense(percentile=80)
+        #     ],
+        #     DenseLinesHUD(step=32),
+        # ],
+        [
+            optical_flow.LucasKanadeOpticalFlow(),
+            [
+                CompoundVectorInferenceSparse(),
+                # StaticVectorInferenceSparse()
+            ],
+            SparseLinesHUD(),
+        ],
+    ]
+
+    while True:
         frame = camera.capture()
-        # frame = np.array(array.get_data(), dtype=np.uint8).reshape((array.height, array.width, 3))
+        if frame is None:
+            break
 
-        if processor is None:
-            processor = reset_processor(ord('1'), frame)
-
-        ### flip
         if flipImage:
             frame = cv2.flip(frame, 1)
 
-        ### do it
-        img, flow = processor.apply(frame)
-        motion_vector = vector_inference.infer(flow)
-        visualize_motion(img, motion_vector)
+        visuzalizer.setImage(frame)
+        color_position = 1
 
-        cv2.imshow("preview", img)
+        for processor, vector_inferences, hud in inference_pipelines:
+            _, processor_result = processor.apply(frame)
+
+            for vector_inference in vector_inferences:
+                motion_vector = vector_inference.infer(processor_result)
+
+                visuzalizer.draw_central_vector(motion_vector, color_position)
+
+                text = vector_inference.get_message()
+                visuzalizer.write_uppertext(text, color_position)
+
+                color_position += 1
+
+            visuzalizer.frame = hud.draw(visuzalizer, processor_result)
+
+        visuzalizer.render()
+        video_writer.write_frame(visuzalizer.frame)
+
+        # compound_sparse_motion_vector = sparse_vector_inference.infer(sparse_result.old_points, sparse_result.new_points)
+        # visuzalizer.draw_central_vector(compound_sparse_motion_vector, 1)
+        # visuzalizer.write_uppertext('Sparse', 1)
+
+        # for i, dense_inference in enumerate(dense_vector_inferences):
+        #     compound_sparse_motion_vector = dense_inference.infer(flow)
+        #     visuzalizer.draw_central_vector(compound_sparse_motion_vector, i + 2)
+        #     visuzalizer.write_uppertext(f'{dense_inference.percentile}%', i + 2)
+
+        # visuzalizer.frame = sparseHUD.draw(visuzalizer.frame, sparse_result.old_pixels, sparse_result.new_pixels)
+        # visuzalizer.render()
+        # video_writer.write_frame(visuzalizer.frame)
 
         ### key operation
         key = cv2.waitKey(1)
@@ -86,10 +133,11 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         elif key == ord('f'):   # save
             flipImage = not flipImage
             print("Flip image: " + {True: "ON", False: "OFF"}.get(flipImage))
-        elif ord('1') <= key <= ord('4'):
-            processor = reset_processor(key, frame)
+        elif ord('1') <= key <= ord('3'):
+            dense_processor = reset_processor(key, frame)
 
     ## finish
+    video_writer.cleanup()
     camera.destroy()
     cv2.destroyWindow('preview')
 
