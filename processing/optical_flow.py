@@ -19,6 +19,8 @@ class SparseResult:
     new_pixels: np.ndarray
     old_points: np.ndarray
     new_points: np.ndarray
+    original_points: np.ndarray
+    valid_positions: np.ndarray
 
 
 class IOpticalFlow:
@@ -94,18 +96,24 @@ class DenseOpticalFlowByWarp(DenseOpticalFlow):
         return cv2.remap(grayFrame, flow, None, cv2.INTER_LINEAR)
 
 class LucasKanadeOpticalFlow(IOpticalFlow):
-    def __init__(self):
+    def __init__(self, feature_params=None, lk_params=None):
         # params for ShiTomasi corner detection
-        self.feature_params = dict( maxCorners = 100,
-                                    qualityLevel = 0.3,
-                                    minDistance = 7,
-                                    blockSize = 7 )
+        if feature_params is None:
+            feature_params = dict( maxCorners = 100,
+                                      qualityLevel = 0.3,
+                                      minDistance = 7,
+                                      blockSize = 7 )
 
-        # Parameters for lucas kanade optical flow
-        self.lk_params = dict( winSize  = (15,15),
+        # Parameters for Lucas-Kanade optical flow
+        if lk_params is None:
+            lk_params = dict( winSize  = (15,15),
                                maxLevel = 2,
                                criteria = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 10, 0.03))
+        self.feature_params = feature_params
+        self.lk_params = lk_params
+
         self.p0 = None
+        self.old_gray = None
         return super().__init__()
 
     def set1stFrame(self, frame):
@@ -132,7 +140,7 @@ class LucasKanadeOpticalFlow(IOpticalFlow):
 
         # Update the previous frame and previous points
         self.old_gray = frame_gray.copy()
-        self.p0 = good_new.reshape(-1,1,2)
+        self.p0 = good_new.reshape(-1, 1, 2)
 
         # Pixels are calculated from top left corner of the image,
         # points are calculated from the center of the image.
@@ -140,7 +148,10 @@ class LucasKanadeOpticalFlow(IOpticalFlow):
             old_pixels = good_old,
             new_pixels = good_new,
             old_points = old_points,
-            new_points = new_points
+            new_points = new_points,
+            original_points = self.p0,
+            valid_positions = st,
+
         )
         return frame, sparse_result
 

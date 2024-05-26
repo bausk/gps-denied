@@ -10,14 +10,15 @@ import os
 from typing import Optional
 import click
 import cv2
+import numpy as np
 
 from acquisition.video import get_camera
-from postprocessing.dense_lines_hud import DenseLinesHUD
 from postprocessing.sparse_hud import SparseLinesHUD
 from postprocessing.videofile_write import MP4VideoWriter
 from postprocessing.image_hud import ImageHUD
 from processing import optical_flow
-from processing.motion_tracking import CompoundVectorInferenceDense, CompoundVectorInferenceSparse, StaticVectorInferenceSparse
+from processing.motion_tracking import CompoundVectorInferenceSparse, StaticVectorInferenceSparse, default_camera
+from processing.pose_tracking import CompoundPoseInference
 
 
 usage_text = '''
@@ -70,10 +71,29 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         #     DenseLinesHUD(step=32),
         # ],
         [
-            optical_flow.LucasKanadeOpticalFlow(),
+            optical_flow.LucasKanadeOpticalFlow(
+                feature_params=dict(
+                    maxCorners=100,
+                    qualityLevel=0.3,
+                    minDistance=7,
+                    blockSize=7
+                ),
+                lk_params=dict(
+                    winSize=(15, 15),
+                    maxLevel=2,
+                    criteria=(
+                        cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT,
+                        10,
+                        0.03
+                    )
+                ),
+            ),
             [
                 CompoundVectorInferenceSparse(),
-                # StaticVectorInferenceSparse()
+                CompoundVectorInferenceSparse(undistort=False),
+                StaticVectorInferenceSparse(),
+                StaticVectorInferenceSparse(undistort=False),
+                CompoundPoseInference(50),
             ],
             SparseLinesHUD(),
         ],
@@ -90,36 +110,45 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         visuzalizer.setImage(frame)
         color_position = 1
 
-        for processor, vector_inferences, hud in inference_pipelines:
+        # Camera calibration code showing undistorted frame and undistortion parameters
+        # Todo: isolate into a dedicated calibration tool
+        # for i in range(100):
+        #     centerpoint = visuzalizer.centerpoint
+        #     camera_matrix = np.array([[default_camera.focal_distance, 0, centerpoint[0]],
+        #                 [0, default_camera.focal_distance, centerpoint[1]],
+        #                 [0, 0, 1]])
+        #     coeffs = np.array([
+        #         0.0 - float(i)/100000, 0.0 - float(i)/100000, 0.0, 0.0
+        #     ])
+        #     undistorted_frame = cv2.undistort(frame, camera_matrix, coeffs)
+        #     visuzalizer.frame = undistorted_frame
+        #     visuzalizer.write_lowertext(f'{default_camera.focal_distance}, {coeffs[0], coeffs[1]}', 1)
+        #     visuzalizer.render()
+        #     video_writer.write_frame(visuzalizer.frame)
+
+        # visuzalizer.setImage(frame)
+
+        for processor, vector_inferences, inference_hud in inference_pipelines:
+            inference_hud: SparseLinesHUD
             _, processor_result = processor.apply(frame)
+
+            visuzalizer.frame = inference_hud.draw(visuzalizer, processor_result)
 
             for vector_inference in vector_inferences:
                 motion_vector = vector_inference.infer(processor_result)
 
                 visuzalizer.draw_central_vector(motion_vector, color_position)
 
-                text = vector_inference.get_message()
+                text = vector_inference.get_title_message()
                 visuzalizer.write_uppertext(text, color_position)
+                text = vector_inference.get_parameter_message()
+                visuzalizer.write_lowertext(text, color_position)
 
                 color_position += 1
 
-            visuzalizer.frame = hud.draw(visuzalizer, processor_result)
 
         visuzalizer.render()
         video_writer.write_frame(visuzalizer.frame)
-
-        # compound_sparse_motion_vector = sparse_vector_inference.infer(sparse_result.old_points, sparse_result.new_points)
-        # visuzalizer.draw_central_vector(compound_sparse_motion_vector, 1)
-        # visuzalizer.write_uppertext('Sparse', 1)
-
-        # for i, dense_inference in enumerate(dense_vector_inferences):
-        #     compound_sparse_motion_vector = dense_inference.infer(flow)
-        #     visuzalizer.draw_central_vector(compound_sparse_motion_vector, i + 2)
-        #     visuzalizer.write_uppertext(f'{dense_inference.percentile}%', i + 2)
-
-        # visuzalizer.frame = sparseHUD.draw(visuzalizer.frame, sparse_result.old_pixels, sparse_result.new_pixels)
-        # visuzalizer.render()
-        # video_writer.write_frame(visuzalizer.frame)
 
         ### key operation
         key = cv2.waitKey(1)

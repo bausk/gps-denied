@@ -1,3 +1,4 @@
+import time
 from typing import Optional
 import click
 import cv2
@@ -69,11 +70,28 @@ class MP4VideoSlicer:
         self.capture_source.release()
 
 
+# TODO: Replace the logic with MP4VideoWriter, refactor into glue class using MP4VideoSlicer directly
+# and MP4VideoWriter.
 class MP4VideoPreprocessor(MP4VideoSlicer):
+    def __init__(
+        self,
+        video_path,
+        autoincrement=True,
+        increment=None,
+        crop_factor=None,
+        resize_maxwidth=None,
+    ) -> None:
+        super().__init__(video_path, autoincrement, increment, crop_factor, resize_maxwidth)
+        base_name = os.path.basename(video_path)
+        file_name_without_extension = os.path.splitext(base_name)[0]
+        self.task_name = file_name_without_extension
+        self.video_out = None
+
+
     def process(self, output_format: Optional[str]):
         if output_format is not None:
             path = f'outputs'
-            folder = f'{self.video_width_px}x{self.video_height_px}'
+            folder = f'{self.task_name}_{self.video_width_px}x{self.video_height_px}'
 
             try:
                 os.mkdir(path)
@@ -87,8 +105,9 @@ class MP4VideoPreprocessor(MP4VideoSlicer):
             os.chdir(folder)        
 
             if output_format in ['VIDEO', 'ALL']:
+                vide_file_name = f'{self.task_name}_{self.video_width_px}x{self.video_height_px}_{time.strftime("%Y%m%d-%H%M%S")}.mp4'
                 self.video_out = cv2.VideoWriter(
-                    'output.mp4',
+                    vide_file_name,
                     cv2.VideoWriter.fourcc(*'mp4v'),
                     self.video_fps,
                     (self.video_width_px, self.video_height_px)
