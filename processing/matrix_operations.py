@@ -1,6 +1,6 @@
 import numpy as np
 
-def extract_rotation_translation(affine_transformation_matrix):
+def get_principals_from_transformation_matrix(affine_transformation_matrix):
     # Extract the rotation angle (in radians)
     theta = np.arctan2(affine_transformation_matrix[1, 0], affine_transformation_matrix[0, 0])
 

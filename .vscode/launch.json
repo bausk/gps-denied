@@ -9,12 +9,36 @@
             "console": "integratedTerminal"
         },
         {
-            "name": "Python Debugger: output.mp4",
+            "name": "Calculate summer",
             "type": "debugpy",
             "request": "launch",
             "program": "calculate.py",
             "console": "integratedTerminal",
-            "args": ["--image_path", "output.mp4"]
+            "args": ["--image_path", "RC5_OR_0012_800x600.mp4"]
+        },
+        {
+            "name": "Calculate winter",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "calculate.py",
+            "console": "integratedTerminal",
+            "args": ["--image_path", "RC5_OR_0004_800x600.mp4"]
+        },
+        {
+            "name": "Calibrate summer",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "calibrate_camera_visual.py",
+            "console": "integratedTerminal",
+            "args": ["--path", "RC5_OR_0012_800x600.mp4"]
+        },
+        {
+            "name": "Calibrate winter",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "calibrate_camera_visual.py",
+            "console": "integratedTerminal",
+            "args": ["--path", "RC5_OR_0004_800x600.mp4"]
         }
     ]
 }

@@ -2,16 +2,16 @@ import cv2
 import numpy as np
 
 from processing.camera import Camera
-from processing.motion_calculation import infer_dense_rotation_translation, infer_sparse_rotation_translation
+from processing.motion_calculation import estimate_sparse_principals_icp, infer_dense_rotation_translation, estimate_sparse_principals_affine2D
 from processing.optical_flow import SparseResult
 from processing.base_tracking import BaseInference
 
 
 default_camera = Camera(
     sensor_width_mm=1/2.3 * 25.4,
-    hfov_deg=140,
+    hfov_deg=150,
     image_width_pixels=900,
-    distortion_coefficients=np.array([-0.00091, -0.00091, 0.0, 0.0])
+    distortion_coefficients=np.array([-0.0001, -0.0001, 0.0, 0.0])
 )
 
 
@@ -41,7 +41,7 @@ class CompoundVectorInferenceDense(BaseInference):
 
 
 class CompoundVectorInferenceSparse(BaseInference):
-    def __init__(self, camera=None, undistort=True) -> None:
+    def __init__(self, estimator_algo=None, camera=None, undistort=False) -> None:
         self.rotation_angles = []
         self.translation_vectors = []
         self.cumulative_motion_vector = np.array([0.0, 0.0])
@@ -50,6 +50,10 @@ class CompoundVectorInferenceSparse(BaseInference):
             camera = default_camera
         self.camera = camera
         self.undistort = undistort
+        if estimator_algo is None:
+            self.estimator_algo = 'AFFINE'
+        else:
+            self.estimator_algo = estimator_algo
 
     def infer(self, result: SparseResult):
         from_field, to_field = result.old_points, result.new_points
@@ -61,7 +65,10 @@ class CompoundVectorInferenceSparse(BaseInference):
             from_points_cartesian = from_field
             to_points_cartesian = to_field
 
-        rotation_angle, translation_vector = infer_sparse_rotation_translation(from_points_cartesian, to_points_cartesian)
+        if self.estimator_algo == 'ICP':
+            rotation_angle, translation_vector = estimate_sparse_principals_icp(from_points_cartesian, to_points_cartesian)
+        else:
+            rotation_angle, translation_vector = estimate_sparse_principals_affine2D(from_points_cartesian, to_points_cartesian)
 
         # rotation_angle, translation_vector = infer_sparse_rotation_translation(from_field, to_field)
         self.rotation_angles.append(rotation_angle)
@@ -74,23 +81,28 @@ class CompoundVectorInferenceSparse(BaseInference):
         return self.cumulative_motion_vector
     
     def get_title_message(self):
-        return 'SPRS'
+        return f'CMPND {self.estimator_algo}'
     
     def get_parameter_message(self):
         return f'''UNDSTRT: {'Y' if self.undistort else 'N'}
         \nCAM: f{self.camera.focal_distance:.2f}
-        \n{self.cumulative_motion_vector}
+        \n{self.cumulative_motion_vector[0]:.2f}, {self.cumulative_motion_vector[1]:.2f}
         '''
 
 
 class StaticVectorInferenceSparse(BaseInference):
-    def __init__(self, camera=None, undistort=True) -> None:
+    def __init__(self, estimator_algo=None, camera=None, undistort=False) -> None:
         self.starting_field: cv2.typing.MatLike = None
         if camera is None:
             camera = default_camera
         self.camera = camera
         self.undistort = undistort
         self.current_translation_vector = None
+        if estimator_algo is None:
+            self.estimator_algo = 'AFFINE'
+        else:
+            self.estimator_algo = estimator_algo
+
 
     def infer(self, result: SparseResult):
         """
@@ -111,16 +123,19 @@ class StaticVectorInferenceSparse(BaseInference):
             from_points_cartesian = from_field
             to_points_cartesian = to_field
 
-        _, translation_vector = infer_sparse_rotation_translation(from_points_cartesian, to_points_cartesian)
+        if self.estimator_algo == 'ICP':
+            _, translation_vector = estimate_sparse_principals_icp(from_points_cartesian, to_points_cartesian)
+        else:
+            _, translation_vector = estimate_sparse_principals_affine2D(from_points_cartesian, to_points_cartesian)
         self.starting_field = from_field
         self.current_translation_vector = translation_vector
         return translation_vector
 
     def get_title_message(self):
-        return 'SPRS-STATIC'
+        return f'STATIC {self.estimator_algo}'
 
     def get_parameter_message(self):
         return f'''UNDSTRT: {'Y' if self.undistort else 'N'}
         \nCAM: f{self.camera.focal_distance:.2f}
-        \n{self.current_translation_vector}
+        \n{self.current_translation_vector[0]:.2f}, {self.current_translation_vector[1]:.2f}
         '''

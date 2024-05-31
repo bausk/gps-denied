@@ -10,7 +10,7 @@ from typing import Optional
 import click
 import cv2
 
-from acquisition.video import get_camera
+from acquisition.video import get_video_input
 from processing import optical_flow
 
 usage_text = '''
@@ -46,7 +46,7 @@ def reset_processor(key, previous_frame):
 @click.option('--maxwidth', required=False, type=int, help='Downsample to maximum width in pixels, no resize by default')
 def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[int], step: Optional[float]):
     flipImage = True
-    camera = get_camera(image_path, crop=crop, maxwidth=maxwidth)
+    camera = get_video_input(image_path, crop=crop, maxwidth=maxwidth)
     cv2.namedWindow('preview')
     processor = None
 

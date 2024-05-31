@@ -10,14 +10,14 @@ import os
 from typing import Optional
 import click
 import cv2
-import numpy as np
 
-from acquisition.video import get_camera
+from acquisition.video import get_video_input
 from postprocessing.sparse_hud import SparseLinesHUD
 from postprocessing.videofile_write import MP4VideoWriter
 from postprocessing.image_hud import ImageHUD
 from processing import optical_flow
-from processing.motion_tracking import CompoundVectorInferenceSparse, StaticVectorInferenceSparse, default_camera
+from processing.generational_sparse_flow import GenerationalLKFlow
+from processing.motion_tracking import CompoundVectorInferenceSparse, StaticVectorInferenceSparse
 from processing.pose_tracking import CompoundPoseInference
 
 
@@ -35,17 +35,6 @@ Hit 'f' to flip image horizontally.
 Hit ESC to exit.
 '''
 
-def reset_processor(key, previous_frame):
-    message, type = {
-        ord('1'): ('==> Dense_by_hsv', 'dense_hsv'),
-        ord('2'): ('==> Dense_by_lines', 'dense_lines'),
-        ord('3'): ('==> Dense_by_warp', 'dense_warp'),
-        ord('4'): ('==> Lucas-Kanade', 'lucas_kanade')
-    }.get(key, ('==> Dense_by_hsv', 'dense_hsv'))
-    print(message)
-    of_processor = optical_flow.CreateOpticalFlow(type)
-    of_processor.set1stFrame(previous_frame)
-    return of_processor
 
 @click.command()
 @click.option('--image_path', required=False, type=str, help='Path to the input video file')
@@ -57,10 +46,29 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
     base_name = os.path.basename(image_path)
     file_name_without_extension = os.path.splitext(base_name)[0]
     flipImage = False
-    camera = get_camera(image_path, crop=crop, maxwidth=maxwidth)
+    camera = get_video_input(image_path, crop=crop, maxwidth=maxwidth)
 
     visuzalizer = ImageHUD()
     video_writer = MP4VideoWriter(file_name_without_extension)
+
+    create_default_lk_flow = lambda: optical_flow.LucasKanadeOpticalFlow(
+        feature_params=dict(
+            maxCorners=100,
+            qualityLevel=0.2,
+            minDistance=15,
+            blockSize=7,
+            useHarrisDetector=False
+        ),
+        lk_params=dict(
+            winSize=(15, 15),
+            maxLevel=2,
+            criteria=(
+                cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT,
+                10,
+                0.03
+            )
+        ),
+    )
 
     inference_pipelines = [
         # [
@@ -70,30 +78,21 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         #     ],
         #     DenseLinesHUD(step=32),
         # ],
+        # [
+        #     GenerationalLKFlow(create_default_lk_flow),
+        #     [
+        #         CompoundVectorInferenceSparse(),
+        #     ],
+        #     SparseLinesHUD(),
+        # ],
         [
-            optical_flow.LucasKanadeOpticalFlow(
-                feature_params=dict(
-                    maxCorners=100,
-                    qualityLevel=0.3,
-                    minDistance=7,
-                    blockSize=7
-                ),
-                lk_params=dict(
-                    winSize=(15, 15),
-                    maxLevel=2,
-                    criteria=(
-                        cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT,
-                        10,
-                        0.03
-                    )
-                ),
-            ),
+            create_default_lk_flow(),
             [
                 CompoundVectorInferenceSparse(),
-                CompoundVectorInferenceSparse(undistort=False),
+                CompoundVectorInferenceSparse(estimator_algo='ICP'),
                 StaticVectorInferenceSparse(),
-                StaticVectorInferenceSparse(undistort=False),
-                CompoundPoseInference(50),
+                StaticVectorInferenceSparse(estimator_algo='ICP'),
+                # CompoundPoseInference(50),
             ],
             SparseLinesHUD(),
         ],
@@ -109,24 +108,6 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
 
         visuzalizer.setImage(frame)
         color_position = 1
-
-        # Camera calibration code showing undistorted frame and undistortion parameters
-        # Todo: isolate into a dedicated calibration tool
-        # for i in range(100):
-        #     centerpoint = visuzalizer.centerpoint
-        #     camera_matrix = np.array([[default_camera.focal_distance, 0, centerpoint[0]],
-        #                 [0, default_camera.focal_distance, centerpoint[1]],
-        #                 [0, 0, 1]])
-        #     coeffs = np.array([
-        #         0.0 - float(i)/100000, 0.0 - float(i)/100000, 0.0, 0.0
-        #     ])
-        #     undistorted_frame = cv2.undistort(frame, camera_matrix, coeffs)
-        #     visuzalizer.frame = undistorted_frame
-        #     visuzalizer.write_lowertext(f'{default_camera.focal_distance}, {coeffs[0], coeffs[1]}', 1)
-        #     visuzalizer.render()
-        #     video_writer.write_frame(visuzalizer.frame)
-
-        # visuzalizer.setImage(frame)
 
         for processor, vector_inferences, inference_hud in inference_pipelines:
             inference_hud: SparseLinesHUD
@@ -152,18 +133,22 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
 
         ### key operation
         key = cv2.waitKey(1)
+        if key == 32:
+            print('Paused...')
+            while True:
+                key = cv2.waitKey()
+                if key == 32:
+                    print('Resumed...')
+                    break
         if key == 27:         # exit on ESC
             print('Closing...')
             break
         elif key == ord('s'):   # save
-            cv2.imwrite('img_raw.png', frame)
-            cv2.imwrite('img_w_flow.png', img)
-            print("Saved raw frame as 'img_raw.png' and displayed as 'img_w_flow.png'")
+            video_writer.capture_screen_frame(visuzalizer.frame)
+            print('Saved displayed frame')
         elif key == ord('f'):   # save
             flipImage = not flipImage
             print("Flip image: " + {True: "ON", False: "OFF"}.get(flipImage))
-        elif ord('1') <= key <= ord('3'):
-            dense_processor = reset_processor(key, frame)
 
     ## finish
     video_writer.cleanup()

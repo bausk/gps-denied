@@ -104,7 +104,7 @@ class DefaultCameraVideoInput(BaseVideoInput):
         return frame
 
 
-def get_camera(video_url=None, crop=None, maxwidth=None) -> BaseVideoInput:
+def get_video_input(video_url=None, crop=None, maxwidth=None) -> BaseVideoInput:
     try:
         return PiCameraLiveInput()
     except Exception:

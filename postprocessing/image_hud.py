@@ -4,7 +4,7 @@ import numpy as np
 class ImageHUD:
     def __init__(self) -> None:
         self.font = cv2.FONT_HERSHEY_SIMPLEX
-        self.font_scale = 0.5
+        self.font_scale = 0.4
         self.lower_font_scale = 0.30
         self.colors = [
             (255, 255, 255),

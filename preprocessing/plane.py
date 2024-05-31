@@ -8,7 +8,7 @@ NPPoint2D = Annotated[npt.NDArray[DType], Literal[2]]
 ArrayNxMx2 = Annotated[npt.NDArray[DType], Literal['N', 'M', 2]]
 
 
-def get_sparse_planes_from_optical_flow(
+def get_sparse_planes_from_dense_optical_flow(
     motion_vector_field: ArrayNxMx2[np.float32],
     D: float,
     percentile: int = 80
