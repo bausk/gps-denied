@@ -10,13 +10,18 @@ import os
 from typing import Optional
 import click
 import cv2
+import numpy as np
 
 from acquisition.video import get_video_input
-from postprocessing.sparse_hud import SparseLinesHUD
+from postprocessing.generational_sparse_hud import GenerationalSparseHUD
+from postprocessing.sparse_hud import IdentityHUD, SparseLinesHUD
+from postprocessing.stitch_hud import StitchHUD
 from postprocessing.videofile_write import MP4VideoWriter
 from postprocessing.image_hud import ImageHUD
 from processing import optical_flow
+from processing.generational_motion_tracking import GenerationalVectorInference
 from processing.generational_sparse_flow import GenerationalLKFlow
+from processing.image_stitching import blend_images, crop_lower_half, crop_upper_half, detect_and_match_features, estimate_homography, warp_images
 from processing.motion_tracking import CompoundVectorInferenceSparse, StaticVectorInferenceSparse
 from processing.pose_tracking import CompoundPoseInference
 
@@ -70,6 +75,11 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         ),
     )
 
+    CompoundTrackerInstantiator = lambda x: CompoundVectorInferenceSparse(
+        initial_motion_vector=x,
+        undistort=False
+    )
+
     inference_pipelines = [
         # [
         #     optical_flow.DenseOpticalFlowByLines(),
@@ -78,25 +88,32 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         #     ],
         #     DenseLinesHUD(step=32),
         # ],
+        [
+            GenerationalLKFlow(create_default_lk_flow),
+            [
+                GenerationalVectorInference(CompoundTrackerInstantiator),
+            ],
+            GenerationalSparseHUD(),
+        ],
         # [
-        #     GenerationalLKFlow(create_default_lk_flow),
+        #     create_default_lk_flow(),
         #     [
         #         CompoundVectorInferenceSparse(),
+        #         CompoundVectorInferenceSparse(estimator_algo='ICP'),
+        #         StaticVectorInferenceSparse(),
+        #         StaticVectorInferenceSparse(estimator_algo='ICP'),
+        #         # CompoundPoseInference(50),
         #     ],
         #     SparseLinesHUD(),
         # ],
-        [
-            create_default_lk_flow(),
-            [
-                CompoundVectorInferenceSparse(),
-                CompoundVectorInferenceSparse(estimator_algo='ICP'),
-                StaticVectorInferenceSparse(),
-                StaticVectorInferenceSparse(estimator_algo='ICP'),
-                # CompoundPoseInference(50),
-            ],
-            SparseLinesHUD(),
-        ],
     ]
+
+    STITCH_EVERY = 240
+    frame_count = 0
+    unstitched_count = 0
+    stitch_keyframes = []
+
+    stitch_hud = StitchHUD()
 
     while True:
         frame = camera.capture()
@@ -106,20 +123,40 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
         if flipImage:
             frame = cv2.flip(frame, 1)
 
-        visuzalizer.setImage(frame)
+        # if unstitched_count >= STITCH_EVERY:
+        #     unstitched_count = 0
+        #     stitch_keyframes.append(frame)
+        #     if len(stitch_keyframes) >= 2:
+        #         image_1 = crop_lower_half(stitch_keyframes[-1])
+        #         image_2 = crop_upper_half(stitch_keyframes[-2])
+        #         keypoints1, keypoints2, matches = detect_and_match_features(image_1, image_2)
+        #         H, mask = estimate_homography(keypoints1, keypoints2, matches)
+        #         warped_img = warp_images(image_1, image_2, H)
+        #         # output_img = blend_images(warped_img, image_1)
+        #         stitch_hud.render(warped_img)
+
+        visuzalizer.setImage(np.copy(frame))
         color_position = 1
 
         for processor, vector_inferences, inference_hud in inference_pipelines:
             inference_hud: SparseLinesHUD
             _, processor_result = processor.apply(frame)
 
-            visuzalizer.frame = inference_hud.draw(visuzalizer, processor_result)
+            visuzalizer.frame = inference_hud.draw_mask(visuzalizer, processor_result)
 
             for vector_inference in vector_inferences:
-                motion_vector = vector_inference.infer(processor_result)
-
-                visuzalizer.draw_central_vector(motion_vector, color_position)
-
+                vector_results = vector_inference.infer(processor_result)
+                match vector_results:
+                    case [motion_vector, initial_vector]:
+                        visuzalizer.draw_central_vector(motion_vector, color_position)
+                    case (x, y): # tuple denotes single vector
+                        visuzalizer.draw_central_vector((x, y), color_position)
+                    case {
+                        'average_motion_vector': result,
+                        'subvector_results': subvectors
+                    }:
+                        visuzalizer.draw_central_vector(result, color_position)
+                        # inference_hud.draw_subvectors(subvectors)
                 text = vector_inference.get_title_message()
                 visuzalizer.write_uppertext(text, color_position)
                 text = vector_inference.get_parameter_message()
@@ -130,6 +167,9 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
 
         visuzalizer.render()
         video_writer.write_frame(visuzalizer.frame)
+
+        frame_count += 1
+        unstitched_count += 1
 
         ### key operation
         key = cv2.waitKey(1)

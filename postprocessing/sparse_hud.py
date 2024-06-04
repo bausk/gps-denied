@@ -1,8 +1,14 @@
+from typing import List
 import cv2
 import numpy as np
 
 from postprocessing.image_hud import ImageHUD
 from processing.optical_flow import SparseResult
+
+
+class IdentityHUD:
+    def draw_mask(self, visualizer: ImageHUD, _: SparseResult | List[SparseResult]):
+        return visualizer.frame
 
 
 class SparseLinesHUD:
@@ -15,7 +21,7 @@ class SparseLinesHUD:
             colors[i] = color * (0.9 ** i)
         self.colors = colors.astype(int)
 
-    def draw(self, visualizer: ImageHUD, result: SparseResult):
+    def draw_mask(self, visualizer: ImageHUD, result: SparseResult):
         from_pixels, to_pixels = result.old_pixels, result.new_pixels
         if self.mask is None:
             self.mask = np.zeros_like(visualizer.frame)

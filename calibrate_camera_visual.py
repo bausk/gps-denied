@@ -9,7 +9,6 @@ from acquisition.video import get_video_input
 from postprocessing.videofile_write import MP4VideoWriter
 from postprocessing.image_hud import ImageHUD
 from processing.camera import Camera
-from processing.motion_tracking import CompoundVectorInferenceSparse, StaticVectorInferenceSparse, default_camera
 
 
 usage_text = '''

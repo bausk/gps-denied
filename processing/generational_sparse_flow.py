@@ -1,53 +1,63 @@
-from dataclasses import dataclass
-from hmac import new
-import numpy as np
+from typing import List
 import cv2
 
-from processing.optical_flow import IOpticalFlow
+from processing.optical_flow import IOpticalFlow, LucasKanadeOpticalFlow, SparseResult
 
 
 class GenerationalLKFlow(IOpticalFlow):
-    def __init__(self, OpticalFlowClass):
+    def __init__(self, OpticalFlowClass, max_frame_interval=600, max_active_generations=3):
         self.OpticalFlowClass = OpticalFlowClass
-        self.flow_processors = []
+        self.flow_processors: List[LucasKanadeOpticalFlow | None] = []
         self.starting_frames = []
-        self.compound_vectors = []
+        self.frame_count = 0
+        self.max_frame_interval = max_frame_interval
+        self.max_active_generations = max_active_generations
         return super().__init__()
 
     def set1stFrame(self, frame):
         self.first_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
+    def _is_new_processor_to_instantiate(self):
+        try:
+            latest_instantiation_frame = self.starting_frames[-1]
+            if self.frame_count - latest_instantiation_frame > self.max_frame_interval:
+                return True
+        except IndexError:
+            return True
+        return False
+
+    def _instantiate_new_processor(self):
+        new_processor: LucasKanadeOpticalFlow = self.OpticalFlowClass()
+        self.flow_processors.append(new_processor)
+        self.starting_frames.append(self.frame_count)
+        active_processors_count = len(list(filter(lambda x: x is not None, self.flow_processors)))
+        if active_processors_count > self.max_active_generations:
+            for i, processor in enumerate(self.flow_processors):
+                if processor is None:
+                    continue
+                self._destroy_processor(i)
+                break
+
+    def _destroy_processor(self, i):
+        processor_to_release = self.flow_processors[i]
+        self.flow_processors[i] = None
+        del processor_to_release
+
     def apply(self, frame):
-        if self.p0 is None:
-            self.set1stFrame(frame)
+        if self._is_new_processor_to_instantiate():
+            self._instantiate_new_processor()
 
-        frame_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        results: List[SparseResult | None] = []
+        for i, processor in enumerate(self.flow_processors):
+            try:
+                if processor is None:
+                    results.append(None)
+                    continue
+                _, sparse_result = processor.apply(frame)
+                results.append(sparse_result)
+            except cv2.error:
+                results.append(None)
+                self._destroy_processor(i)
 
-        # calculate optical flow
-        p1, st, err = cv2.calcOpticalFlowPyrLK(self.old_gray, frame_gray,
-                                               self.p0, None, **self.lk_params)
-
-        # Select good points
-        good_new = p1[st==1]
-        good_old = self.p0[st==1]
-
-        centerpoint = np.array([frame_gray.shape[1] // 2, frame_gray.shape[0] // 2])
-        old_points = good_old - centerpoint
-        new_points = good_new - centerpoint
-
-        # Update the previous frame and previous points
-        self.old_gray = frame_gray.copy()
-        self.p0 = good_new.reshape(-1, 1, 2)
-
-        # Pixels are calculated from top left corner of the image,
-        # points are calculated from the center of the image.
-        sparse_result = SparseResult(
-            old_pixels = good_old,
-            new_pixels = good_new,
-            old_points = old_points,
-            new_points = new_points,
-            original_points = self.p0,
-            valid_positions = st,
-
-        )
-        return frame, sparse_result
+        self.frame_count += 1
+        return frame, results
