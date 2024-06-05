@@ -1,34 +1,13 @@
-import os
 from typing import Optional
 import click
 import cv2
 import numpy as np
 
-from acquisition.video import get_video_input
-from postprocessing.generational_sparse_hud import GenerationalSparseHUD
-from postprocessing.sparse_hud import IdentityHUD, SparseLinesHUD
-from postprocessing.stitch_hud import StitchHUD
-from postprocessing.videofile_write import MP4VideoWriter
-from postprocessing.image_hud import ImageHUD
 from preprocessing.image_operations import resize_cv_image_to_maxwidth
-from processing import optical_flow
-from processing.generational_motion_tracking import GenerationalVectorInference
-from processing.generational_sparse_flow import GenerationalLKFlow
-from processing.image_stitching import blend_images, crop_lower_half, crop_upper_half, detect_and_match_features, estimate_homography, warp_images
-from processing.motion_tracking import CompoundVectorInferenceSparse, StaticVectorInferenceSparse
-from processing.pose_tracking import CompoundPoseInference
 
 
 usage_text = '''
-Hit following to switch to:
-1 - Dense optical flow by HSV color image (default);
-2 - Dense optical flow by lines;
-3 - Dense optical flow by warped image;
-4 - Lucas-Kanade method.
-
-Hit 's' to save image.
-
-Hit 'f' to flip image horizontally.
+Stitch two images together.
 
 Hit ESC to exit.
 '''
@@ -112,8 +91,6 @@ def main(src: str, dst: str, maxwidth: Optional[int]):
         if key == 27:         # exit on ESC
             print('Closing...')
             break
-        elif key == ord('s'):   # save
-            print('Saved displayed frame')
 
     ## finish
     # cv2.destroyWindow('preview')
