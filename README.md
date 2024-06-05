@@ -3,7 +3,7 @@ OpenCV OpticalFlow GPS Denied Navigator Module
 
 ## About
 
-This is a sample code of [Optical Flow](https://en.wikipedia.org/wiki/Optical_flow) casually with [OpenCV](http://opencv.org).
+Visual odometry implementation.
 
 This is better version of 'samples/python2/opt_flow.py' included in OpenCV:
 
@@ -14,6 +14,7 @@ This is better version of 'samples/python2/opt_flow.py' included in OpenCV:
 - Also runs on Raspberry Pi.
 
 ## Prior Art
+
 
 
 ## Prerequisites

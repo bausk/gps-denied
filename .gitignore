@@ -6,3 +6,6 @@ __pycache__/
 *.MP4
 *.mov
 outputs/
+inputs/
+theater/
+.env

@@ -39,6 +39,22 @@
             "program": "calibrate_camera_visual.py",
             "console": "integratedTerminal",
             "args": ["--path", "RC5_OR_0004_800x600.mp4"]
+        },
+        {
+            "name": "Download theater",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "download_theater.py",
+            "console": "integratedTerminal",
+            "args": ["--start", "48°40'28.73\"N,37°58'4.98\"E", "--end", "48°44'9.32\"N,38°6'5.8\"E"]
+        },
+        {
+            "name": "Stitch pair",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "stitch_pair.py",
+            "console": "integratedTerminal",
+            "args": ["--src", "inputs/08535400.JPG", "--dst", "inputs/08535800.JPG", "--maxwidth", "1000"]
         }
     ]
 }
