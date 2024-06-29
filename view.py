@@ -10,7 +10,7 @@ from typing import Optional
 import click
 import cv2
 
-from acquisition.video import get_video_input
+from acquisition.video_input import get_video_input
 from processing import optical_flow
 
 usage_text = '''

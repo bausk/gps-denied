@@ -1,34 +1,11 @@
-# Better samples/python2/opt_flow.py
-# for Raspberry Pi
-
-## reference
-# - http://www.pyimagesearch.com/2015/03/30/accessing-the-raspberry-pi-camera-with-opencv-and-python/
-# - http://stackoverflow.com/questions/2601194/displaying-a-webcam-feed-using-opencv-and-python
-# - http://opencv-python-tutroals.readthedocs.io/en/latest/py_tutorials/py_gui/py_video_display/py_video_display.html
-
+import os
 import time
 from typing import Optional
 import cv2
 
+from acquisition.base_video_input import BaseVideoInput
+from acquisition.image_series_input import SavedImageSeriesInput
 from preprocessing.video_slicing import MP4VideoSlicer
-from preprocessing.image_operations import crop_cv_image_centered, resize_cv_image_to_maxwidth
-
-
-class BaseVideoInput:
-    def _initialize_preprocess_frame(self, crop_factor: float = 1, resize_maxwidth: Optional[int] = None) -> None:
-        self.crop_factor = crop_factor
-        self.resize_maxwidth = resize_maxwidth
-
-    def capture(self) -> cv2.typing.MatLike:
-        raise NotImplementedError('implement capture function')
-
-    def preprocess_frame(self, frame: cv2.typing.MatLike) -> cv2.typing.MatLike:
-        cropped = frame if self.crop_factor is None else crop_cv_image_centered(frame, self.crop_factor)
-        resized = frame if self.resize_maxwidth is None else resize_cv_image_to_maxwidth(cropped, max_width=self.resize_maxwidth)
-        return resized
-
-    def destroy(self):
-        pass
 
 
 class PiCameraLiveInput(BaseVideoInput):
@@ -104,11 +81,15 @@ class DefaultCameraVideoInput(BaseVideoInput):
         return frame
 
 
-def get_video_input(video_url=None, crop=None, maxwidth=None) -> BaseVideoInput:
+def get_video_input(source_path=None, crop=None, maxwidth=None) -> BaseVideoInput:
     try:
         return PiCameraLiveInput()
     except Exception:
-        if video_url:
-            return RecordedVideoInput(video_url, crop_factor=crop, resize_maxwidth=maxwidth)
+        if source_path:
+            # Decide if provided path is folder or video file
+            if os.path.isfile(source_path):
+                return RecordedVideoInput(source_path, crop_factor=crop, resize_maxwidth=maxwidth)
+            else:
+                return SavedImageSeriesInput(source_path, crop_factor=crop, resize_maxwidth=maxwidth)
         else:
             return DefaultCameraVideoInput()

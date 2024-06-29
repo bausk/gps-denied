@@ -5,7 +5,7 @@ import click
 import cv2
 import numpy as np
 
-from acquisition.video import get_video_input
+from acquisition.video_input import get_video_input
 from postprocessing.videofile_write import MP4VideoWriter
 from postprocessing.image_hud import ImageHUD
 from processing.camera import Camera

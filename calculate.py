@@ -1,6 +1,3 @@
-# Better samples/python2/opt_flow.py
-# for Raspberry Pi
-
 ## reference
 # - http://www.pyimagesearch.com/2015/03/30/accessing-the-raspberry-pi-camera-with-opencv-and-python/
 # - http://stackoverflow.com/questions/2601194/displaying-a-webcam-feed-using-opencv-and-python
@@ -12,7 +9,7 @@ import click
 import cv2
 import numpy as np
 
-from acquisition.video import get_video_input
+from acquisition.video_input import get_video_input
 from postprocessing.generational_sparse_hud import GenerationalSparseHUD
 from postprocessing.sparse_hud import IdentityHUD, SparseLinesHUD
 from postprocessing.stitch_hud import StitchHUD

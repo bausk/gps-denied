@@ -55,6 +55,14 @@
             "program": "stitch_pair.py",
             "console": "integratedTerminal",
             "args": ["--src", "inputs/08535400.JPG", "--dst", "inputs/08535800.JPG", "--maxwidth", "1000"]
+        },
+        {
+            "name": "Stitch test",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "stitch_test.py",
+            "console": "integratedTerminal",
+            "args": ["--maxwidth", "1000"]
         }
     ]
 }

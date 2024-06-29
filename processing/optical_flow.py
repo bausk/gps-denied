@@ -1,14 +1,4 @@
-# Better samples/python2/opt_flow.py
-
-## reference
-# - http://opencv-python-tutroals.readthedocs.io/en/latest/py_tutorials/py_video/py_lucas_kanade/py_lucas_kanade.html
-
-## class diagram
-# http://www.yuml.me/diagram/scruffy/class/draw
-# [IOpticalFlow]^[DenseOpticalFlow],[IOpticalFlow]^[LucasKanadeOpticalFlow], [DenseOpticalFlow]^[DenseOpticalFlowByHSV],[DenseOpticalFlow]^[DenseOpticalFlowByLines],[DenseOpticalFlow]^[DenseOpticalFlowByWarp]
-
 from dataclasses import dataclass
-from hmac import new
 import numpy as np
 import cv2
 

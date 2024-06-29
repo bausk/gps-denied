@@ -25,7 +25,10 @@ class ImageHUD:
         self.frame = frame
 
     def render(self):
-        cv2.imshow("preview", self.frame)
+        cv2.imshow('preview', self.frame)
+
+    def destroy(self):
+        cv2.destroyWindow('preview')
 
     @property
     def centerpoint(self):

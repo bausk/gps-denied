@@ -17,9 +17,9 @@ This is better version of 'samples/python2/opt_flow.py' included in OpenCV:
 
 Implementation was inspired by the following in order of development timeline:
 
+**2024-05-20** https://github.com/daisukelab/cv_opt_flow/ - example structure
 
-
-https://github.com/daisukelab/cv_opt_flow/
+**2024-06-05** https://github.com/ClayFlannigan/icp - ICP implementation
 
 Image stitching algorithm borrowed from, in order of development timeline:
 

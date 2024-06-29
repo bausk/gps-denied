@@ -41,7 +41,7 @@ def main(src: str, dst: str, maxwidth: Optional[int]):
     kp2, des2 = sift.detectAndCompute(img2_gs, None)
 
     kp_show = cv2.drawKeypoints(img1, kp1, None)
-    kp_show_resize = cv2.resize(kp_show, (preview_width ,preview_height))
+    kp_show_resize = cv2.resize(kp_show, (preview_width, preview_height))
     cv2.imshow('Image 1 keypoints', kp_show_resize)
     # Generate matching keypoints in images
     match = cv2.BFMatcher()
