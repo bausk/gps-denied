@@ -22,13 +22,20 @@ def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[in
     camera = get_video_input(image_path, crop=crop, maxwidth=maxwidth)
 
     video_writer = MP4VideoWriter(file_name_without_extension)
+    frame_count = 0
 
     while True:
         frame = camera.capture()
         if frame is None:
             break
         video_writer.write_frame(frame)
+        frame_count += 1
 
+        if frame_count > 1200:
+            video_writer.cleanup()
+            del video_writer
+            video_writer = MP4VideoWriter(file_name_without_extension)
+            frame_count = 0
 
     ## finish
     video_writer.cleanup()
