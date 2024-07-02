@@ -4,3 +4,5 @@ click
 debugpy
 python-dotenv
 requests
+scikit-learn
+conda-pack
