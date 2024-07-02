@@ -45,7 +45,7 @@ Hit ESC to exit.
 @click.option('--maxwidth', required=False, type=int, help='Downsample to maximum width in pixels, no resize by default')
 def main(image_path: Optional[str], crop: Optional[float], maxwidth: Optional[int], step: Optional[float]):
 
-    base_name = os.path.basename(image_path)
+    base_name = os.path.basename(image_path or '')
     file_name_without_extension = os.path.splitext(base_name)[0]
     flipImage = False
     camera = get_video_input(image_path, crop=crop, maxwidth=maxwidth)

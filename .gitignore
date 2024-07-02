@@ -9,3 +9,6 @@ outputs/
 inputs/
 theater/
 .env
+*.gz
+*.gzip
+*.tar
